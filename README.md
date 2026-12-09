@@ -1,65 +1,52 @@
-# Mini Trello — Entrega 1
+# Mini Trello
 
-Projeto da disciplina **Criar Serviços com Web REST**, do curso de **Sistemas da Informação da Unifacisa**.
+Aplicação Kanban em React, Vite e TypeScript, com API Hono, PostgreSQL, autenticação Neon, anexos privados e sincronização ao vivo. A configuração de infraestrutura está versionada em `neon.ts`; instalar ou compilar não provisiona recursos remotos.
 
-O Mini Trello é uma aplicação para organizar projetos e tarefas em quadros Kanban. Nesta entrega, tudo funciona no navegador: a sessão é simulada e os dados são salvos no `localStorage`, sem backend.
+## Requisitos
 
-## Como executar
+- Node.js 20.19+ ou 22.12+.
+- Neon em região compatível com Functions, Object Storage e Realtime (`aws-us-east-1`, `aws-us-east-2`, `aws-eu-central-1` ou `aws-ap-southeast-1`).
+- Realtime requer PostgreSQL 18.
 
-Use Node.js 20.19+ ou 22.12+.
+## Executar
 
 ```sh
 npm install
-npm run dev
-```
-
-Abra o endereço indicado pelo Vite no terminal.
-
-Para verificar o projeto e gerar a versão de produção:
-
-```sh
 npm test
 npm run build
-npm run preview
 ```
+
+Para executar conectado à branch Neon:
+
+1. Configure `APP_ORIGINS` em `.env.local` e inclua as origens em `preview.realtime.allowedOrigins` no `neon.ts`. Revise `neon config plan` e aplique com `neon deploy --env .env.local`.
+2. Execute `neon env pull` para obter as variáveis da branch, incluindo `NEON_REALTIME_SECRET`, `NEON_REALTIME_URL` e as credenciais `AWS_*`. Aplique novamente com `neon deploy --env .env.local` para enviar o segredo à Function como `REALTIME_SECRET`.
+3. Revise e aplique o schema com `npm run db:migrate`; ele exige `DATABASE_URL_UNPOOLED` (conexão direta).
+4. Configure `VITE_NEON_AUTH_URL`, `VITE_NEON_REALTIME_URL` e `VITE_NEON_API_URL` em `.env.local`. A URL da API é a base da Function `minitrello`, sem `/api/v1`.
+5. Execute `neon dev` e `npm run dev`. Para desenvolvimento local, o frontend usa a URL da Function local apresentada pelo CLI.
+
+Nunca exponha `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, credenciais `AWS_*` ou `NEON_REALTIME_SECRET` em variáveis `VITE_*`. `.env.local` e `.neon` são arquivos locais ignorados pelo Git; `.env.example` contém apenas nomes de variáveis.
 
 ## Funcionalidades
 
-- Seleção e alternância entre três usuários de demonstração, com opção de sair da sessão.
-- Dashboard com criação, edição e exclusão de projetos.
-- Quadro Kanban com criação, renomeação, exclusão e reordenação de colunas.
-- Cartões com edição rápida, exclusão e arrastar e soltar entre colunas ou na mesma coluna.
-- Painel de detalhes com comentários e histórico de atividades.
-- Autoria vinculada ao usuário selecionado, com edição e exclusão dos próprios comentários.
-- Upload, download e remoção de anexos de até 1 MB por arquivo.
-- Temas claro e escuro, menu responsivo e sincronização entre abas.
+- Cadastro, login, restauração de sessão e rotas protegidas pelo Neon Auth.
+- Projetos com descrição, quadro Kanban, membros e importação do estado legado do navegador.
+- Colunas e cartões persistidos no PostgreSQL e sincronizados entre clientes pelo Neon Realtime.
+- Anexos privados de até 5 MB por URL assinada.
+- Painel de detalhes de cartões, comentários, autoria, histórico de atividades e anexos.
+- Comentários e histórico continuam armazenados no `localStorage` por compatibilidade; o estado legado também sincroniza entre abas da mesma origem.
+- Temas claro/escuro, navegação responsiva, estados de carregamento/vazio e suporte a movimento reduzido.
 
-As alterações ficam salvas ao recarregar a página. Ao excluir um projeto ou uma coluna, seus cartões, anexos, comentários e atividades também são removidos.
+### Importar dados locais
 
-## Como usar
+Após entrar, abra **Projetos**. Se este navegador tiver dados antigos na chave `mini-trello:state`, será oferecida a importação. Projetos, quadros, colunas e cartões são gravados em uma transação; anexos Base64 são enviados depois ao bucket privado. A operação pode ser repetida após falha e preserva os dados locais originais.
 
-1. Acesse **Usuários** e escolha uma sessão de demonstração.
-2. Em **Projetos**, crie um projeto e clique em **Abrir quadro**.
-3. Crie suas colunas ou use **Criar colunas padrão**.
-4. Adicione cartões. Use o ícone de arrastar no cabeçalho para reorganizar colunas e arraste os cartões para organizar as tarefas.
-5. Clique no título de um cartão ou em **⋯** para abrir seus detalhes, comentários e histórico.
+## Estrutura
 
-## Tecnologias e organização
+- `backend/index.ts`: API, autenticação/autorização, projetos, quadros, cartões, anexos e queries seladas do Realtime.
+- `backend/migrations/`: migrations relacionais.
+- `backend/migrate.ts`: aplica migrations pendentes usando a conexão direta.
+- `src/contexts/`: sessão, estado de detalhes e mutações remotas do quadro.
+- `src/pages/`: autenticação, projetos, quadro e perfil.
+- `src/lib/legacyImport.ts`: normalização do estado antigo do navegador.
 
-O projeto usa React, TypeScript, Vite, React Router e dnd-kit. Os testes são executados com Vitest.
-
-- `src/pages`: dashboard, usuários e quadro Kanban.
-- `src/components`: layout, cartões e painel de detalhes.
-- `src/contexts`: estado global, tema, cartões e interações.
-- `src/types`: modelos, regras de manipulação dos dados e testes.
-- `src/styles.css`: estilos, temas e responsividade.
-
-As rotas principais são `/inicio`, `/projetos`, `/projetos/:projectId` e `/usuarios`. Em hospedagem estática, configure o redirecionamento das rotas para `index.html`.
-
-## Persistência e limites
-
-Os dados são armazenados na chave `mini-trello:state`, e o tema em `mini-trello:theme`. Os anexos são convertidos para Data URL/Base64 e fazem parte do estado salvo.
-
-O armazenamento pertence ao navegador e à origem utilizada. Limpar os dados do site remove os registros; abrir em outro navegador não os transfere. A sincronização ocorre entre abas da mesma origem, sem comunicação entre dispositivos. Alterações simultâneas seguem o último estado salvo.
-
-A sessão de demonstração não oferece autenticação real. O tamanho total dos dados depende da cota de `localStorage` do navegador. Se a gravação falhar, a aplicação avisa e mantém as alterações em memória enquanto a página estiver aberta.
+O frontend usa `BrowserRouter`; em hospedagem estática, configure o fallback de rotas para `index.html`.

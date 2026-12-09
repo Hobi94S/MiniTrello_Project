@@ -2,29 +2,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useCards } from '../../contexts/CardContext';
 import { useCardDetails } from '../../contexts/CardDetailsContext';
 import { formatDateTime } from '../../types/details';
-import type { Card, Column } from '../../types/cards';
+import type { Board, Card, Column } from '../../types/cards';
 import { CardAttachments } from '../cards/CardAttachments';
 import { CardForm } from '../cards/CardForm';
 import { CommentSection } from './CommentSection';
 import { ActivityLog } from './ActivityLog';
 
-function findCard(boards: ReturnType<typeof useCards>['boards'], cardId: string): { card: Card; column: Column } | null {
-  for (const board of Object.values(boards)) {
-    for (const column of board.columns) {
-      const card = column.cards.find((c) => c.id === cardId);
-      if (card) return { card, column };
-    }
+function findCard(board: Board, cardId: string): { card: Card; column: Column } | null {
+  for (const column of board.columns) {
+    const card = column.cards.find((item) => item.id === cardId);
+    if (card) return { card, column };
   }
   return null;
 }
 
-export function CardDetailsModal() {
-  const { boards, updateCard, deleteCard } = useCards();
+export function CardDetailsModal({ board }: { board: Board }) {
+  const { updateCard, deleteCard } = useCards();
   const { openCardId, closeCard } = useCardDetails();
   const [editing, setEditing] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
-  const found = useMemo(() => (openCardId ? findCard(boards, openCardId) : null), [boards, openCardId]);
+  const found = useMemo(() => (openCardId ? findCard(board, openCardId) : null), [board, openCardId]);
 
   useEffect(() => {
     if (!openCardId) return;
@@ -60,13 +58,12 @@ export function CardDetailsModal() {
   if (!openCardId || !found) return null;
   const { card, column } = found;
 
-  function handleSave(title: string, description: string) {
-    updateCard(card.id, { title, description });
-    setEditing(false);
+  async function handleSave(title: string, description: string) {
+    if (await updateCard(card.id, { title, description })) setEditing(false);
   }
 
-  function handleDelete() {
-    if (window.confirm('Excluir este cartão?')) deleteCard(card.id);
+  async function handleDelete() {
+    if (window.confirm('Excluir este cartão?')) await deleteCard(card.id);
   }
 
   return (
@@ -93,7 +90,7 @@ export function CardDetailsModal() {
           </div>
           <div className="details-actions">
             {!editing && <button onClick={() => setEditing(true)} aria-label="Editar cartão">✎</button>}
-            <button onClick={handleDelete} aria-label="Excluir cartão">🗑</button>
+            <button onClick={() => void handleDelete()} aria-label="Excluir cartão">🗑</button>
             <button onClick={closeCard} aria-label="Fechar detalhes">✕</button>
           </div>
         </header>

@@ -1,16 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { readCurrentUser } from '../types/details';
-import { useApp } from '../contexts/AppContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useCards } from '../contexts/CardContext';
 import { useTheme } from '../contexts/ThemeContext';
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const { theme, toggleTheme, themeError } = useTheme();
-  const { storageError, state } = useApp();
-  const currentUser = readCurrentUser(state.data);
+  const { user, signOut } = useAuth();
+  const { error: cardError, clearError } = useCards();
+
+  async function handleSignOut() {
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (reason) {
+      setSignOutError(reason instanceof Error ? reason.message : 'Não foi possível encerrar a sessão.');
+    }
+  }
+
   useEffect(() => { setMenuOpen(false); }, [location.pathname]);
   useEffect(() => {
     if (!menuOpen) return;
@@ -28,8 +39,9 @@ export function AppShell() {
         <Link className="brand" to="/inicio" aria-label="Mini Trello — página inicial" draggable={false}><span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>mini<span className="brand-light">trello</span><span className="brand-dot">.</span></Link>
         <div className="navbar-context"><span className="separator">/</span> Workspace <span className="badge">PESSOAL</span></div>
         <div className="navbar-actions">
-          <Link className="session-link" to="/usuarios">{currentUser.id === 'anonimo' ? 'Entrar' : currentUser.name}</Link>
+          <Link className="account-email" to="/usuarios">{user?.name || user?.email}</Link>
           <button className="theme-button" onClick={toggleTheme} aria-label={`Ativar tema ${theme === 'dark' ? 'claro' : 'escuro'}`}><span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span><span className="theme-label">Tema {theme === 'dark' ? 'claro' : 'escuro'}</span></button>
+          <button className="sign-out-button" onClick={() => void handleSignOut()}>Sair</button>
           <button ref={menuButton} className="menu-button" aria-controls="sidebar" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>Menu <span aria-hidden="true">☰</span></button>
         </div>
       </header>
@@ -43,7 +55,8 @@ export function AppShell() {
         </nav>
       </aside>
       <main id="main-content" tabIndex={-1}>
-        {storageError && <p className="notice" role="alert">{storageError}</p>}
+        {cardError && <p className="notice" role="alert">{cardError}<button className="notice-dismiss" onClick={clearError} aria-label="Dispensar aviso">×</button></p>}
+        {signOutError && <p className="notice" role="alert">{signOutError}</p>}
         {themeError && <p className="notice" role="status">O tema foi alterado, mas não pôde ser salvo neste navegador.</p>}
         <Outlet />
       </main>

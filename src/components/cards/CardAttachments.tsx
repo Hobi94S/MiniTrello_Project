@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import { useCards } from '../../contexts/CardContext';
-import { readAttachmentFile } from '../../types/attachments';
+import { apiRequest } from '../../lib/api';
+import { uploadAttachments } from '../../lib/attachments';
 import type { Attachment } from '../../types/attachments';
 import type { Card } from '../../types/cards';
 
@@ -11,14 +11,10 @@ function formatFileSize(size: number) {
 }
 
 export function CardAttachments({ card }: { card: Card }) {
-  const { updateCard } = useCards();
   const inputRef = useRef<HTMLInputElement>(null);
-  const cardRef = useRef(card);
-  const updateCardRef = useRef(updateCard);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  cardRef.current = card;
-  updateCardRef.current = updateCard;
+  const attachments = card.attachments ?? [];
 
   async function onFilesSelected(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
@@ -27,33 +23,41 @@ export function CardAttachments({ card }: { card: Card }) {
 
     setUploading(true);
     setError(null);
-    const accepted: Attachment[] = [];
-    const errors: string[] = [];
-    for (const file of files) {
-      try {
-        accepted.push(await readAttachmentFile(file));
-      } catch (reason) {
-        errors.push(reason instanceof Error ? reason.message : `Não foi possível ler "${file.name}".`);
-      }
+    try {
+      await uploadAttachments(card.id, files);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível enviar os arquivos.');
+    } finally {
+      setUploading(false);
+      input.value = '';
     }
-
-    if (accepted.length) {
-      const currentAttachments = cardRef.current.attachments ?? [];
-      updateCardRef.current(cardRef.current.id, { attachments: [...currentAttachments, ...accepted] });
-    }
-    setError(errors.length ? errors.join(' ') : null);
-    setUploading(false);
-    input.value = '';
   }
 
-  function removeAttachment(attachmentId: string) {
-    const current = cardRef.current;
-    updateCardRef.current(current.id, {
-      attachments: (current.attachments ?? []).filter((attachment) => attachment.id !== attachmentId),
-    });
+  async function download(attachment: Attachment) {
+    setError(null);
+    try {
+      const { downloadUrl } = await apiRequest<{ downloadUrl: string }>(
+        `/attachments/${encodeURIComponent(attachment.id)}/download-url`,
+      );
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = attachment.name;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.click();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível baixar o anexo.');
+    }
   }
 
-  const attachments = card.attachments ?? [];
+  async function remove(attachment: Attachment) {
+    setError(null);
+    try {
+      await apiRequest(`/attachments/${encodeURIComponent(attachment.id)}`, { method: 'DELETE' });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível remover o anexo.');
+    }
+  }
 
   return (
     <section className="card-attachments" aria-label={`Anexos do cartão ${card.title}`}>
@@ -65,7 +69,7 @@ export function CardAttachments({ card }: { card: Card }) {
           onClick={() => inputRef.current?.click()}
           disabled={uploading}
         >
-          {uploading ? 'Lendo…' : '+ Anexar'}
+          {uploading ? 'Enviando…' : '+ Anexar'}
         </button>
         <input
           ref={inputRef}
@@ -81,14 +85,19 @@ export function CardAttachments({ card }: { card: Card }) {
         <ul className="attachment-list">
           {attachments.map((attachment) => (
             <li key={attachment.id}>
-              <a href={attachment.dataUrl} download={attachment.name} title={`Baixar ${attachment.name}`}>
+              <button
+                type="button"
+                className="attachment-download"
+                onClick={() => void download(attachment)}
+                title={`Baixar ${attachment.name}`}
+              >
                 <span className="attachment-name">{attachment.name}</span>
                 <small>{formatFileSize(attachment.size)}</small>
-              </a>
+              </button>
               <button
                 type="button"
                 className="attachment-remove"
-                onClick={() => removeAttachment(attachment.id)}
+                onClick={() => void remove(attachment)}
                 aria-label={`Remover anexo ${attachment.name}`}
                 title={`Remover ${attachment.name}`}
               >
@@ -98,7 +107,7 @@ export function CardAttachments({ card }: { card: Card }) {
           ))}
         </ul>
       )}
-      <p className="attachment-hint">Até 1 MB por arquivo; armazenado neste navegador.</p>
+      <p className="attachment-hint">Até 5 MB por arquivo; armazenado em bucket privado.</p>
       {error && <p className="attachment-error" role="alert">{error}</p>}
     </section>
   );

@@ -1,8 +1,6 @@
 import type { Attachment } from './attachments';
 
-// Tipos de domínio para o módulo de cartões (Membro 4).
-// Estrutura armazenada no AppContext sob a chave 'boards', garantindo
-// consistência entre cartões, colunas e o quadro persistido em localStorage.
+// Tipos de domínio para os quadros carregados da API.
 
 export interface Card {
   id: string;

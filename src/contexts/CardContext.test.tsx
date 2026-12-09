@@ -1,69 +1,60 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderToString } from 'react-dom/server';
-import { CardProvider, useCards } from './CardContext';
+import { AppProvider } from './AppContext';
 import { CardDetailsProvider } from './CardDetailsContext';
-import { appReducer, initialState } from '../types/state';
-import type { AppAction, AppState } from '../types/state';
+import { CardProvider, useCards } from './CardContext';
+import { apiRequest } from '../lib/api';
 
-let state: AppState;
-vi.mock('./AppContext', () => ({
-  useApp: () => ({ state, dispatch: (action: AppAction) => { state = appReducer(state, action); } }),
+vi.mock('../lib/api', () => ({ apiRequest: vi.fn() }));
+vi.mock('./AuthContext', () => ({
+  useAuth: () => ({ user: { id: 'user-1', name: 'Test', email: 'test@example.com' } }),
 }));
 
 function readCards() {
   let value!: ReturnType<typeof useCards>;
   function Probe() { value = useCards(); return null; }
-  renderToString(<CardDetailsProvider><CardProvider><Probe /></CardProvider></CardDetailsProvider>);
+  renderToString(
+    <AppProvider>
+      <CardDetailsProvider>
+        <CardProvider><Probe /></CardProvider>
+      </CardDetailsProvider>
+    </AppProvider>,
+  );
   return value;
 }
 
 beforeEach(() => {
-  state = { ...initialState, data: { columns: [
-    { id: 'todo', projectId: 'p1', title: 'Todo' },
-    { id: 'done', projectId: 'p1', title: 'Done' },
-  ], projects: [{ id: 'p1', name: 'Project' }] } };
+  vi.mocked(apiRequest).mockReset();
+  vi.mocked(apiRequest).mockResolvedValue({ id: 'card-1' });
 });
 
-describe('merged board and card persistence', () => {
-  it('preserves legacy columns through card CRUD and moving cards', () => {
-    const board = readCards().getBoard('p1')!;
-    expect(board.columns.map((column) => column.id)).toEqual(['todo', 'done']);
-    readCards().addCard('todo', board.id, 'Task', 'Details');
-    const card = readCards().getBoard('p1')!.columns[0].cards[0];
-    readCards().updateCard(card.id, { title: 'Updated' });
-    const beforeMove = JSON.stringify(state);
-    readCards().moveCard(card.id, 'missing', 0);
-    expect(JSON.stringify(state)).toBe(beforeMove);
-    readCards().moveCard(card.id, 'done', 0);
-    expect(JSON.parse(beforeMove).data.boards[board.id].columns[0].cards).toHaveLength(1);
-    const moved = readCards().getBoard('p1')!;
-    expect(moved.columns[0].cards).toEqual([]);
-    expect(moved.columns[1].cards[0]).toMatchObject({ title: 'Updated', columnId: 'done', order: 0 });
-    readCards().deleteCard(card.id);
-    expect(readCards().getBoard('p1')!.columns[1].cards).toEqual([]);
-    expect(state.data.projects).toEqual([{ id: 'p1', name: 'Project' }]);
+describe('card API mutations', () => {
+  it('sends project-scoped column creation and ordering requests', async () => {
+    const cards = readCards();
+    expect(await cards.addColumn('project/one', 'Review')).toBe(true);
+    expect(apiRequest).toHaveBeenLastCalledWith('/projects/project%2Fone/columns', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Review' }),
+    });
+
+    await cards.reorderColumns('project/one', ['column-a', 'column-b']);
+    expect(apiRequest).toHaveBeenLastCalledWith('/projects/project%2Fone/columns/order', {
+      method: 'PUT',
+      body: JSON.stringify({ columnIds: ['column-a', 'column-b'] }),
+    });
   });
 
-  it('does not restore deleted columns from legacy storage', () => {
-    const board = readCards().getBoard('p1')!;
-    state = appReducer(state, { type: 'SET_SLICE', key: 'boards', value: {
-      [board.id]: { ...board, columns: [] },
-    } });
-    expect(readCards().getBoard('p1')!.columns).toEqual([]);
+  it('logs created cards only after the API confirms creation', async () => {
+    const cards = readCards();
+    expect(await cards.addCard('column-a', 'Task', 'Details')).toBe(true);
+    expect(apiRequest).toHaveBeenCalledWith('/columns/column-a/cards', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Task', description: 'Details' }),
+    });
   });
 
-  it('rejects incomplete or duplicate reorder lists and keeps contiguous orders after deletion', () => {
-    const board = readCards().getBoard('p1')!;
-    readCards().addCard('todo', board.id, 'One');
-    readCards().addCard('todo', board.id, 'Two');
-    const cards = readCards().getBoard('p1')!.columns[0].cards;
-    const before = JSON.stringify(state);
-    readCards().reorderCardsInColumn('todo', [cards[0].id]);
-    readCards().reorderCardsInColumn('todo', [cards[0].id, cards[0].id]);
-    expect(JSON.stringify(state)).toBe(before);
-    readCards().reorderCardsInColumn('todo', [cards[1].id, cards[0].id]);
-    expect(readCards().getBoard('p1')!.columns[0].cards.map((card) => card.title)).toEqual(['Two', 'One']);
-    readCards().deleteCard(cards[1].id);
-    expect(readCards().getBoard('p1')!.columns[0].cards).toEqual([expect.objectContaining({ title: 'One', order: 0 })]);
+  it('reports failed writes instead of treating them as successful', async () => {
+    vi.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));
+    expect(await readCards().addCard('column-a', 'Task', 'Details')).toBe(false);
   });
 });
