@@ -9,6 +9,7 @@ const ICONS: Record<ActivityType, string> = {
   moved: '→',
   deleted: '✕',
   commented: '💬',
+  assigned: '@',
 };
 
 export function ActivityLog({ cardId }: { cardId: string }) {

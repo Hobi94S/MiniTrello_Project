@@ -4,6 +4,7 @@ import { useCardDetails } from '../../contexts/CardDetailsContext';
 import type { Card as CardType } from '../../types/cards';
 import { CardForm } from './CardForm';
 import { CardAttachments } from './CardAttachments';
+import { AssigneeBadge } from './AssigneeBadge';
 
 interface CardProps {
   card: CardType;
@@ -46,6 +47,7 @@ export function Card({ card, onDragStart, onDrop }: CardProps) {
             <button className="card-open-button" onClick={() => openCard(card.id)}>{card.title}</button>
           </h3>
           {card.description && <p className="card-description">{card.description}</p>}
+          <AssigneeBadge assigneeId={card.assigneeId} />
           <CardAttachments card={card} />
         </>
       )}

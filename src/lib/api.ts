@@ -26,9 +26,13 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
 
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
+    // Erros da própria API vêm em JSON; um 404 sem corpo JSON significa que a rota não existe
+    // na Function publicada (normalmente uma versão anterior ao frontend).
     const message = body && typeof body === 'object' && 'error' in body && typeof body.error === 'string'
       ? body.error
-      : `A API respondeu com status ${response.status}.`;
+      : response.status === 404
+        ? `Esta função ainda não existe na API publicada (${init.method ?? 'GET'} /api/v1${path}). Publique a versão mais recente da API.`
+        : `A API respondeu com status ${response.status}.`;
     throw new ApiError(message, response.status);
   }
   if (body === null) throw new Error('A API retornou uma resposta vazia ou inválida.');

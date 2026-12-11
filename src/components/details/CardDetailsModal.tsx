@@ -7,6 +7,7 @@ import { CardAttachments } from '../cards/CardAttachments';
 import { CardForm } from '../cards/CardForm';
 import { CommentSection } from './CommentSection';
 import { ActivityLog } from './ActivityLog';
+import { AssigneePicker } from './AssigneePicker';
 
 function findCard(board: Board, cardId: string): { card: Card; column: Column } | null {
   for (const column of board.columns) {
@@ -97,6 +98,7 @@ export function CardDetailsModal({ board }: { board: Board }) {
         <p className="details-dates">
           Criado em {formatDateTime(card.createdAt)} · Atualizado em {formatDateTime(card.updatedAt)}
         </p>
+        <AssigneePicker key={card.id} card={card} />
         <div className="details-body">
           <CardAttachments key={card.id} card={card} />
           <CommentSection cardId={card.id} />

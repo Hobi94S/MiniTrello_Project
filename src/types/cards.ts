@@ -8,9 +8,23 @@ export interface Card {
   description: string;
   columnId: string;
   order: number;
+  assigneeId?: string | null;
   createdAt: string;
   updatedAt: string;
   attachments?: Attachment[];
+}
+
+/** Cartão atribuído ao usuário atual, como retornado por GET /me/tasks. */
+export interface AssignedTask {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: string;
+  updatedAt: string;
+  columnId: string;
+  columnTitle: string;
+  projectId: string;
+  projectName: string;
 }
 
 export interface Column {

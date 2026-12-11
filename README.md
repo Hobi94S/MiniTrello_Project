@@ -26,6 +26,8 @@ Para executar conectado à branch Neon:
 
 Nunca exponha `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, credenciais `AWS_*` ou `NEON_REALTIME_SECRET` em variáveis `VITE_*`. `.env.local` e `.neon` são arquivos locais ignorados pelo Git; `.env.example` contém apenas nomes de variáveis.
 
+O schema Prisma está em `prisma/schema.prisma`; gere o client com `npm run db:generate` (também executado no build). `DATABASE_URL` é usada pela aplicação e `DATABASE_URL_UNPOOLED` pelo Prisma em operações de schema. As migrations SQL existentes continuam sendo aplicadas pelo runner `db:migrate` para preservar o histórico já implantado; não use `prisma db push` neste banco.
+
 ## Funcionalidades
 
 - Cadastro, login, restauração de sessão e rotas protegidas pelo Neon Auth.
@@ -33,6 +35,9 @@ Nunca exponha `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, credenciais `AWS_*` ou `N
 - Colunas e cartões persistidos no PostgreSQL e sincronizados entre clientes pelo Neon Realtime.
 - Anexos privados de até 5 MB por URL assinada.
 - Painel de detalhes de cartões, comentários, autoria, histórico de atividades e anexos.
+- Responsável por cartão: qualquer membro do projeto pode atribuir uma tarefa a outro membro (ou a si mesmo). Ao remover um membro, as tarefas dele ficam sem responsável.
+- Visão geral (`/inicio`) com todos os projetos do usuário e as tarefas atribuídas a ele, com link direto para o cartão no quadro.
+- Criação rápida de tarefas pela página de projetos, com escolha de coluna e responsável.
 - Comentários e histórico continuam armazenados no `localStorage` por compatibilidade; o estado legado também sincroniza entre abas da mesma origem.
 - Temas claro/escuro, navegação responsiva, estados de carregamento/vazio e suporte a movimento reduzido.
 
@@ -42,7 +47,11 @@ Após entrar, abra **Projetos**. Se este navegador tiver dados antigos na chave 
 
 ## Estrutura
 
-- `backend/index.ts`: API, autenticação/autorização, projetos, quadros, cartões, anexos e queries seladas do Realtime.
+- `backend/index.ts`: entrada da Function, configuração HTTP, autenticação e rotas de recursos que ainda serão migradas para módulos.
+- `backend/infrastructure/database.ts`: pool compartilhado com Prisma Client e Neon Functions.
+- `backend/modules/projects/`: rotas, validação, casos de uso e repositório Prisma de projetos.
+- `backend/shared/http.ts`: parsing e validação comuns da API.
+- `prisma/schema.prisma`: mapeamento Prisma das tabelas PostgreSQL.
 - `backend/migrations/`: migrations relacionais.
 - `backend/migrate.ts`: aplica migrations pendentes usando a conexão direta.
 - `src/contexts/`: sessão, estado de detalhes e mutações remotas do quadro.

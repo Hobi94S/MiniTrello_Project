@@ -38,6 +38,7 @@ export interface CardRow {
   description: string;
   position: number;
   created_by: string;
+  assignee_id: string | null;
   created_at: Date;
   updated_at: Date;
 }
@@ -51,6 +52,18 @@ export interface AttachmentRow {
   size_bytes: number;
   created_by: string;
   created_at: Date;
+}
+
+export interface AssignedTaskRow {
+  id: string;
+  title: string;
+  description: string;
+  createdAt: Date;
+  updatedAt: Date;
+  columnId: string;
+  columnTitle: string;
+  projectId: string;
+  projectName: string;
 }
 
 export interface BoardSnapshot {
@@ -67,6 +80,7 @@ export interface BoardSnapshot {
       description: string;
       columnId: string;
       order: number;
+      assigneeId: string | null;
       createdAt: string;
       updatedAt: string;
       attachments: Array<{

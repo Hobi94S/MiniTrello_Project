@@ -10,8 +10,9 @@ interface CardContextValue {
   reorderColumns: (projectId: string, columnIds: string[]) => Promise<boolean>;
   renameColumn: (columnId: string, title: string) => Promise<boolean>;
   removeColumn: (columnId: string, cardIds: string[]) => Promise<boolean>;
-  addCard: (columnId: string, title: string, description: string) => Promise<boolean>;
+  addCard: (columnId: string, title: string, description: string, assigneeId?: string | null) => Promise<boolean>;
   updateCard: (cardId: string, updates: { title: string; description: string }) => Promise<boolean>;
+  assignCard: (cardId: string, assignee: { id: string; label: string } | null) => Promise<boolean>;
   deleteCard: (cardId: string) => Promise<boolean>;
   moveCard: (cardId: string, targetColumnId: string, targetOrder: number) => Promise<boolean>;
   reorderCardsInColumn: (columnId: string, cardIds: string[]) => Promise<boolean>;
@@ -69,10 +70,18 @@ export function CardProvider({ children }: { children: ReactNode }) {
     [perform, clearCardHistories],
   );
   const addCard = useCallback(
-    (columnId: string, title: string, description: string) => perform<{ id: string }>(
+    (columnId: string, title: string, description: string, assigneeId?: string | null) => perform<{ id: string }>(
       `/columns/${encodeURIComponent(columnId)}/cards`,
-      { method: 'POST', body: JSON.stringify({ title, description }) },
+      { method: 'POST', body: JSON.stringify(assigneeId ? { title, description, assigneeId } : { title, description }) },
       ({ id }) => logActivity(id, 'created', 'Cartão criado'),
+    ),
+    [perform, logActivity],
+  );
+  const assignCard = useCallback(
+    (cardId: string, assignee: { id: string; label: string } | null) => perform(
+      `/cards/${encodeURIComponent(cardId)}/assignee`,
+      { method: 'PUT', body: JSON.stringify({ assigneeId: assignee?.id ?? null }) },
+      () => logActivity(cardId, 'assigned', assignee ? `Responsável: ${assignee.label}` : 'Responsável removido'),
     ),
     [perform, logActivity],
   );
@@ -118,12 +127,13 @@ export function CardProvider({ children }: { children: ReactNode }) {
     removeColumn,
     addCard,
     updateCard,
+    assignCard,
     deleteCard,
     moveCard,
     reorderCardsInColumn,
   }), [
     error, clearError, addColumn, reorderColumns, renameColumn, removeColumn, addCard,
-    updateCard, deleteCard, moveCard, reorderCardsInColumn,
+    updateCard, assignCard, deleteCard, moveCard, reorderCardsInColumn,
   ]);
 
   return <CardContext.Provider value={value}>{children}</CardContext.Provider>;

@@ -7,6 +7,7 @@ import { CardProvider } from './contexts/CardContext';
 import { AppShell } from './components/AppShell';
 import { AuthPage } from './pages/AuthPage';
 import { BoardPage } from './pages/BoardPage';
+import { HomePage } from './pages/HomePage';
 import { NotFoundPage } from './pages/Pages';
 import { ProjectsPage } from './pages/ProjectsPage';
 import { UsersPage } from './pages/UsersPage';
@@ -36,7 +37,7 @@ export function App() {
           <Route element={<ProtectedRoutes />}>
             <Route element={<AppShell />}>
               <Route index element={<Navigate to="/inicio" replace />} />
-              <Route path="inicio" element={<ProjectsPage />} />
+              <Route path="inicio" element={<HomePage />} />
               <Route path="projetos" element={<ProjectsPage />} />
               <Route path="projetos/:projectId" element={<BoardPage />} />
               <Route path="usuarios" element={<UsersPage />} />

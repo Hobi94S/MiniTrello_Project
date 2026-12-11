@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors } from '@dnd-kit/core';
 import type { DragEndEvent } from '@dnd-kit/core';
 import { SortableContext, arrayMove, horizontalListSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
@@ -8,6 +8,8 @@ import { CSS } from '@dnd-kit/utilities';
 import type { SealedLiveQuery } from '@neon/realtime/client';
 import { useLiveQuery } from '@neon/realtime-react';
 import { useCards } from '../contexts/CardContext';
+import { useCardDetails } from '../contexts/CardDetailsContext';
+import { ProjectMembersProvider } from '../contexts/ProjectMembersContext';
 import { ColumnCards } from '../components/cards/ColumnCards';
 import { CardForm } from '../components/cards/CardForm';
 import { CardDetailsModal } from '../components/details/CardDetailsModal';
@@ -78,6 +80,19 @@ function LiveBoard({ projectId, boardId, query }: { projectId: string; boardId: 
   const [mutationError, setMutationError] = useState<string | null>(null);
   const board = data?.[0];
   const columns = board ? [...board.columns].sort((a, b) => a.order - b.order) : [];
+  const { openCard } = useCardDetails();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedCardId = searchParams.get('cartao');
+
+  // Links da visão geral abrem o quadro já com o cartão em destaque (?cartao=<id>).
+  useEffect(() => {
+    if (!requestedCardId || !board) return;
+    if (board.columns.some((column) => column.cards.some((card) => card.id === requestedCardId))) openCard(requestedCardId);
+    setSearchParams((params) => {
+      params.delete('cartao');
+      return params;
+    }, { replace: true });
+  }, [requestedCardId, board, openCard, setSearchParams]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -157,5 +172,9 @@ export function BoardPage() {
   if (loading) return <div className="board-page"><p role="status">Carregando quadro…</p></div>;
   if (error) return <div className="board-page"><p className="notice" role="alert">{error}</p><Link className="text-link" to="/projetos">Voltar aos projetos</Link></div>;
   if (!liveBoard) return <div className="board-page"><p className="notice" role="alert">A API não retornou uma consulta para o quadro.</p></div>;
-  return <LiveBoard projectId={projectId} boardId={liveBoard.boardId} query={liveBoard.query} />;
+  return (
+    <ProjectMembersProvider projectId={projectId}>
+      <LiveBoard projectId={projectId} boardId={liveBoard.boardId} query={liveBoard.query} />
+    </ProjectMembersProvider>
+  );
 }

@@ -53,6 +53,30 @@ describe('card API mutations', () => {
     });
   });
 
+  it('sends the assignee when a card is created for a member', async () => {
+    const cards = readCards();
+    expect(await cards.addCard('column-a', 'Task', '', 'user-2')).toBe(true);
+    expect(apiRequest).toHaveBeenLastCalledWith('/columns/column-a/cards', {
+      method: 'POST',
+      body: JSON.stringify({ title: 'Task', description: '', assigneeId: 'user-2' }),
+    });
+  });
+
+  it('assigns and unassigns cards through the assignee endpoint', async () => {
+    const cards = readCards();
+    expect(await cards.assignCard('card/1', { id: 'user-2', label: 'Ana' })).toBe(true);
+    expect(apiRequest).toHaveBeenLastCalledWith('/cards/card%2F1/assignee', {
+      method: 'PUT',
+      body: JSON.stringify({ assigneeId: 'user-2' }),
+    });
+
+    expect(await cards.assignCard('card/1', null)).toBe(true);
+    expect(apiRequest).toHaveBeenLastCalledWith('/cards/card%2F1/assignee', {
+      method: 'PUT',
+      body: JSON.stringify({ assigneeId: null }),
+    });
+  });
+
   it('reports failed writes instead of treating them as successful', async () => {
     vi.mocked(apiRequest).mockRejectedValueOnce(new Error('offline'));
     expect(await readCards().addCard('column-a', 'Task', 'Details')).toBe(false);

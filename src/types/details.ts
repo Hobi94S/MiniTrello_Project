@@ -17,7 +17,7 @@ export interface Comment {
   updatedAt: string;
 }
 
-export type ActivityType = 'created' | 'updated' | 'moved' | 'deleted' | 'commented';
+export type ActivityType = 'created' | 'updated' | 'moved' | 'deleted' | 'commented' | 'assigned';
 
 export interface Activity {
   sequence?: number;

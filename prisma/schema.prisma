@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+  schemas   = ["public", "neon_auth"]
+}
+
+model Project {
+  id          String          @id @db.Text
+  name        String          @db.Text
+  description String          @default("") @db.Text
+  createdBy   String          @map("created_by") @db.Text
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime        @default(now()) @map("updated_at") @db.Timestamptz(6)
+  members     ProjectMember[]
+  board       Board?
+
+  @@map("projects")
+  @@schema("public")
+}
+
+model ProjectMember {
+  projectId String   @map("project_id") @db.Text
+  userId    String   @map("user_id") @db.Text
+  role      String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@id([projectId, userId])
+  @@index([userId, projectId], map: "project_members_user_id_idx")
+  @@map("project_members")
+  @@schema("public")
+}
+
+model LocalImportBatch {
+  userId      String   @map("user_id") @db.Text
+  fingerprint String   @db.Text
+  importedAt  DateTime @default(now()) @map("imported_at") @db.Timestamptz(6)
+
+  @@id([userId, fingerprint])
+  @@map("local_import_batches")
+  @@schema("public")
+}
+
+model Board {
+  id        String        @id @db.Text
+  projectId String        @unique @map("project_id") @db.Text
+  title     String        @db.Text
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
+  project   Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  columns   BoardColumn[]
+
+  @@map("boards")
+  @@schema("public")
+}
+
+model BoardColumn {
+  id        String   @id @db.Text
+  boardId   String   @map("board_id") @db.Text
+  title     String   @db.Text
+  position  Int
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  board     Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  cards     Card[]
+
+  @@index([boardId, position], map: "board_columns_board_position_idx")
+  @@map("board_columns")
+  @@schema("public")
+}
+
+model Card {
+  id          String       @id @db.Text
+  columnId    String       @map("column_id") @db.Text
+  title       String       @db.Text
+  description String       @default("") @db.Text
+  position    Int
+  createdBy   String       @map("created_by") @db.Text
+  assigneeId  String?      @map("assignee_id") @db.Text
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @map("updated_at") @db.Timestamptz(6)
+  column      BoardColumn  @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+
+  @@index([columnId, position], map: "cards_column_position_idx")
+  @@map("cards")
+  @@schema("public")
+}
+
+model Attachment {
+  id          String   @id @db.Text
+  cardId      String   @map("card_id") @db.Text
+  objectKey   String   @unique @map("object_key") @db.Text
+  fileName    String   @map("file_name") @db.Text
+  contentType String   @map("content_type") @db.Text
+  sizeBytes   Int      @map("size_bytes")
+  createdBy   String   @map("created_by") @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  card        Card     @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@index([cardId], map: "attachments_card_id_idx")
+  @@map("attachments")
+  @@schema("public")
+}
+
+model NeonAuthUser {
+  id    String  @id @db.Uuid
+  name  String? @db.Text
+  email String? @db.Text
+
+  @@map("user")
+  @@schema("neon_auth")
+}
